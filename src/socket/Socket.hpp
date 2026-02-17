@@ -25,6 +25,8 @@ public:
     Socket(const Socket&) = delete;
     Socket& operator=(const Socket&) = delete;
 
+    explicit operator bool() const noexcept { return _fd != EMPTY_SOCKET; }
+
     void setReuseAddr();
 
     void bind(const sockaddr_in& addr);
@@ -39,7 +41,13 @@ public:
 
     ssize_t writeSome(const void* data, size_t size);
     void writeAll(const void* data, size_t size);
-    void writeAll(const std::string& data);
+    void writeAll(std::string_view data);
+
+    template<typename... T>
+    void writeMulti(const T&... parts)
+    {
+        (writeAll(std::string_view(parts)), ...);
+    }
 
     int fd() const { return _fd; }
 

@@ -34,7 +34,7 @@ void Server::initNetwork()
 void Server::run()
 {
     if (_exitCode != SUCCESS_STATUS) return;
-
+    
     try {
         initNetwork();
     } catch (const Socket::SocketException& e) {
@@ -59,7 +59,71 @@ void Server::onAccept()
 {
     try {
         Socket clientSocket = _listenSocket.accept();
+
+        clientSocket.writeMulti("220 Service ready for new user.", ESPACE_SEQUENCE);
+
+        _poll.addSocket(clientSocket.fd(), POLLIN,
+            [this](int fd){
+                onClientCommand(fd);
+            },
+        nullptr);
+
+        _clients.push_back({
+            "",
+            std::move(clientSocket),
+            _rootPath
+        });
     } catch (const Socket::SocketException& e) {
         std::cerr << e.what() << "\n";
     }
+}
+
+Server::ClientSession& Server::findClient(int fd)
+{
+    static ClientSession noSession;
+    for (auto& client: _clients) {
+        if (client.socket.fd() == fd) {
+            return client;
+        }
+    }
+    return noSession;
+}
+
+void Server::onClientCommand(int fd)
+{
+    ClientSession& client = findClient(fd);
+    if (!client.socket) return;
+
+    try {
+        while (true) {
+            std::string data = client.socket.read(MAX_BYTES_RECEIVABLE);
+
+            if (data.empty()) {
+                return;
+            }
+            client.buffer += data;
+            if (data.size() < MAX_BYTES_RECEIVABLE)
+                break;
+        }
+        processClientBuffer(client);
+    } catch (const Socket::SocketException&) {
+        std::cerr << "Socket dead\n";
+    }
+}
+
+void Server::processClientBuffer(ClientSession& client)
+{
+    size_t pos;
+
+    while ((pos = client.buffer.find(ESPACE_SEQUENCE)) != std::string::npos) {
+        std::string line = client.buffer.substr(0, pos);
+
+        client.buffer.erase(0, pos + 2);
+        handleCommand(client, line);
+    }
+}
+
+void Server::handleCommand(ClientSession& client, const std::string& line)
+{
+    
 }

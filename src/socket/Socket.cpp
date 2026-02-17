@@ -133,7 +133,7 @@ void Socket::writeAll(const void* data, size_t size)
     }
 }
 
-void Socket::writeAll(const std::string& data)
+void Socket::writeAll(std::string_view data)
 {
     writeAll(data.data(), data.size());
 }
