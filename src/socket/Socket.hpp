@@ -15,6 +15,7 @@ constexpr int EMPTY_SOCKET = -1;
 class Socket
 {
 public:
+    Socket(): _fd(EMPTY_SOCKET) {}
     Socket(int domain, int type);
     Socket(int fd): _fd(fd) {}
     ~Socket();
