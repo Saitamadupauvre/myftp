@@ -33,7 +33,7 @@ void PollManager::pollLoop(int timeoutMs)
 
     int ret = ::poll(pfds.data(), pfds.size(), timeoutMs);
     if (ret < 0)
-        throw std::runtime_error("poll failed");
+        throw PollException("poll failed");
 
     for (size_t i = 0; i < pfds.size(); ++i) {
         if (pfds[i].revents & POLLIN && _entries[i].readCb)

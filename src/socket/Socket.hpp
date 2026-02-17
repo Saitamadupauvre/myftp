@@ -17,7 +17,6 @@ class Socket
 public:
     Socket(): _fd(EMPTY_SOCKET) {}
     Socket(int domain, int type);
-    Socket(int fd): _fd(fd) {}
     ~Socket();
 
     Socket(Socket&&) noexcept;
@@ -61,4 +60,6 @@ public:
 
 private:
     int _fd;
+
+    Socket(int fd): _fd(fd) {}
 };

@@ -58,7 +58,7 @@ void Socket::bind(const sockaddr_in& addr)
     }
 }
 
-sockaddr_in makeAddress(uint16_t port, const std::string* ip)
+sockaddr_in Socket::makeAddress(uint16_t port, const std::string* ip)
 {
     sockaddr_in addr{};
     addr.sin_family = AF_INET;

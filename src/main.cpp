@@ -1,6 +1,9 @@
+#include "./server/Server.hpp"
 
 int main(int argc, const char* argv[])
 {
-    
-    return 0;
+    Server server(argc, argv);
+
+    server.run();
+    return server.getExitStatus();
 }

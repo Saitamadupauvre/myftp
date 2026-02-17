@@ -1,6 +1,7 @@
 #include "./Server.hpp"
 
 #include "../parser/Parser.hpp"
+#include "../socket/Socket.hpp"
 
 #include <iostream>
 
@@ -42,8 +43,23 @@ void Server::run()
         return;
     }
 
-    
-    while (true) {
+    _poll.addSocket(_listenSocket.fd(), POLLIN, [this](int fd){ (void)fd; onAccept(); }, nullptr);
 
+    while (true) {
+        try {
+            _poll.pollLoop(1000);
+        } catch (const PollManager::PollException& e) {
+            std::cerr << e.what() << "\n";
+            continue;
+        }
+    }
+}
+
+void Server::onAccept()
+{
+    try {
+        Socket clientSocket = _listenSocket.accept();
+    } catch (const Socket::SocketException& e) {
+        std::cerr << e.what() << "\n";
     }
 }
