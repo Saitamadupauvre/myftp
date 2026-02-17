@@ -17,7 +17,6 @@ class Socket
 public:
     Socket(): _fd(EMPTY_SOCKET) {}
     Socket(int domain, int type);
-    Socket(int fd): _fd(fd) {}
     ~Socket();
 
     Socket(Socket&&) noexcept;
@@ -25,6 +24,8 @@ public:
 
     Socket(const Socket&) = delete;
     Socket& operator=(const Socket&) = delete;
+
+    explicit operator bool() const noexcept { return _fd != EMPTY_SOCKET; }
 
     void setReuseAddr();
 
@@ -40,7 +41,13 @@ public:
 
     ssize_t writeSome(const void* data, size_t size);
     void writeAll(const void* data, size_t size);
-    void writeAll(const std::string& data);
+    void writeAll(std::string_view data);
+
+    template<typename... T>
+    void writeMulti(const T&... parts)
+    {
+        (writeAll(std::string_view(parts)), ...);
+    }
 
     int fd() const { return _fd; }
 
@@ -61,4 +68,6 @@ public:
 
 private:
     int _fd;
+
+    Socket(int fd): _fd(fd) {}
 };

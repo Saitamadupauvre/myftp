@@ -3,6 +3,8 @@
 #include <functional>
 #include <poll.h>
 
+#include <string>
+
 class PollManager
 {
 public:
@@ -15,6 +17,15 @@ public:
     void removeSocket(int fd);
     
     void pollLoop(int timeoutMs = -1);
+
+    class PollException : public std::exception
+    {
+    public:
+        PollException(const std::string& msg): _msg(msg) {}
+        const char* what() const noexcept override { return _msg.c_str(); }
+    private:
+        std::string _msg;
+    };
 
 private:
     struct PollEntry {
