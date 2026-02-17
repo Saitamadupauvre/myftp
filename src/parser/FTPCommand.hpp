@@ -1,0 +1,37 @@
+#pragma once
+
+#include <vector>
+#include <string>
+
+enum class FTPCommandType {
+    // Connection establishment / Login
+    USER,
+    PASS,
+    CWD,
+    CDUP,
+    QUIT,
+
+    // Transfer parameters
+    PORT,
+    PASV,
+
+    // File action commands
+    STOR,
+    RETR,
+    LIST,
+    DELE,
+    PWD,
+
+    // Informational
+    HELP,
+
+    // Miscellaneous
+    NOOP,
+
+    UNKNOWN
+};
+
+struct FTPCommand {
+    FTPCommandType type;
+    std::vector<std::string> args;
+};
