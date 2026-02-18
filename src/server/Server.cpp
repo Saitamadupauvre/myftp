@@ -3,6 +3,8 @@
 #include "../parser/Parser.hpp"
 #include "../socket/Socket.hpp"
 
+#include "../parser/CommandParser.hpp"
+
 #include <iostream>
 
 Server::Server(int argc, const char *argv[])
@@ -125,5 +127,5 @@ void Server::processClientBuffer(ClientSession& client)
 
 void Server::handleCommand(ClientSession& client, const std::string& line)
 {
-    
+    FTPCommand command = CommandParser::parseCommand(line);   
 }
