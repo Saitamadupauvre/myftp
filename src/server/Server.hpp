@@ -2,13 +2,12 @@
 
 #include "./ClientSession.hpp"
 #include "../poll/PollManager.hpp"
+#include "./command/CommandHandler.hpp"
 
 constexpr int SUCCESS_STATUS = 0;
 constexpr int FAILURE_STATUS = 84;
 
 constexpr int MAX_BYTES_RECEIVABLE = 4096;
-
-constexpr std::string_view ESPACE_SEQUENCE = "\r\n";
 
 class Server
 {
@@ -31,6 +30,7 @@ private:
     void onClientCommand(int fd);
     ClientSession& findClient(int fd);
 
+    CommandHandler _commandHandler;
     void processClientBuffer(ClientSession& client);
     void handleCommand(ClientSession& client, const std::string& line);
 
