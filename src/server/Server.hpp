@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../socket/Socket.hpp"
+#include "./ClientSession.hpp"
 #include "../poll/PollManager.hpp"
 
 constexpr int SUCCESS_STATUS = 0;
@@ -26,12 +26,6 @@ private:
     void initNetwork();
 
     PollManager _poll;
-
-    struct ClientSession {
-        std::string buffer;
-        Socket socket;
-        std::string path;
-    };
 
     void onAccept();
     void onClientCommand(int fd);

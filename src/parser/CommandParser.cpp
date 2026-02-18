@@ -41,7 +41,7 @@ FTPCommandType CommandParser::parseCommandType(const std::string& word)
 
     auto it = cmdMap.find(word);
     if (it == cmdMap.end()) {
-        throw CommandParserException("Unknown command type");
+        return FTPCommandType::UNKNOWN;
     }
     return it->second;
 }
