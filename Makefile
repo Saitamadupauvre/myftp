@@ -9,7 +9,14 @@ SRC_DIR     = src
 TEST_DIR    = tests
 OBJ_DIR     = obj
 
-SRC         = $(wildcard $(SRC_DIR)/*.cpp)
+SRC         = $(SRC_DIR)/fork/ProcessManager.cpp\
+			  $(SRC_DIR)/parser/Parser.cpp\
+			  $(SRC_DIR)/parser/CommandParser.cpp\
+			  $(SRC_DIR)/poll/PollManager.cpp\
+			  $(SRC_DIR)/socket/Socket.cpp\
+			  $(SRC_DIR)/server/command/CommandHandler.cpp\
+			  $(SRC_DIR)/server/Server.cpp\
+			  $(SRC_DIR)/main.cpp
 SRC_NO_MAIN = $(filter-out $(SRC_DIR)/main.cpp, $(SRC))
 
 TEST_SRC    = $(wildcard $(TEST_DIR)/*.cpp)
@@ -30,6 +37,7 @@ $(TEST_NAME): $(OBJ_NO_MAIN) $(TEST_OBJ)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDFLAGS)
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp | $(OBJ_DIR)
+	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 $(OBJ_DIR)/test_%.o: $(TEST_DIR)/%.cpp | $(OBJ_DIR)
