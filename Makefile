@@ -11,8 +11,10 @@ OBJ_DIR     = obj
 
 SRC         = $(SRC_DIR)/fork/ProcessManager.cpp\
 			  $(SRC_DIR)/parser/Parser.cpp\
+			  $(SRC_DIR)/parser/CommandParser.cpp\
 			  $(SRC_DIR)/poll/PollManager.cpp\
 			  $(SRC_DIR)/socket/Socket.cpp\
+			  $(SRC_DIR)/server/command/CommandHandler.cpp\
 			  $(SRC_DIR)/server/Server.cpp\
 			  $(SRC_DIR)/main.cpp
 SRC_NO_MAIN = $(filter-out $(SRC_DIR)/main.cpp, $(SRC))
