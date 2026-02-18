@@ -23,4 +23,7 @@ private:
     void executeUser(ClientSession& client, const std::vector<std::string>& args);
     void executePassword(ClientSession& client, const std::vector<std::string>& args);
     void executeSyst(ClientSession& client, const std::vector<std::string>& args);
+    void executeCWD(ClientSession& client, const std::vector<std::string>& args);
+    void executeCDUP(ClientSession& client, const std::vector<std::string>& args);
+    void executeQuit(ClientSession& client, const std::vector<std::string>& args);
 };
