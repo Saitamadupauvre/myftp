@@ -71,16 +71,15 @@ void Server::onAccept()
         nullptr);
 
         _clients.push_back({
-            "",
             std::move(clientSocket),
-            _rootPath
+            _rootPath,
         });
     } catch (const Socket::SocketException& e) {
         std::cerr << e.what() << "\n";
     }
 }
 
-Server::ClientSession& Server::findClient(int fd)
+ClientSession& Server::findClient(int fd)
 {
     static ClientSession noSession;
     for (auto& client: _clients) {
@@ -127,5 +126,7 @@ void Server::processClientBuffer(ClientSession& client)
 
 void Server::handleCommand(ClientSession& client, const std::string& line)
 {
-    FTPCommand command = CommandParser::parseCommand(line);   
+    FTPCommand command = CommandParser::parseCommand(line);
+
+    _commandHandler.executeCommand(command, client);
 }
