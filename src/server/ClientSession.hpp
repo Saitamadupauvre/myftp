@@ -12,10 +12,16 @@ enum class AuthState {
     AUTHENTICATED
 };
 
+enum class DataMode { NONE, ACTIVE, PASSIVE };
+
 struct ClientSession {
     Socket socket;
     PathManager path;
     std::string buffer = "";
     AuthState authState = AuthState::NOT_AUTHENTICATED;
     std::string username = "";
+
+    DataMode dataMode = DataMode::NONE;
+    sockaddr_in activeAddr{};
+    Socket passiveListenSocket{};
 };

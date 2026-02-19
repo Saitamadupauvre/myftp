@@ -30,7 +30,7 @@ public:
     void setReuseAddr();
 
     void bind(const sockaddr_in& addr);
-    sockaddr_in makeAddress(uint16_t port, const std::string* ip = nullptr);
+    static sockaddr_in makeAddress(uint16_t port, const std::string* ip = nullptr);
 
     void listen(int backlog = SOMAXCONN);
 
