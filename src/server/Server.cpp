@@ -28,7 +28,7 @@ void Server::initNetwork()
     _listenSocket = Socket(AF_INET, SOCK_STREAM);
     _listenSocket.setReuseAddr();
 
-    auto addr = _listenSocket.makeAddress(_port);
+    auto addr = Socket::makeAddress(_port);
     _listenSocket.bind(addr);
     _listenSocket.listen();
 }

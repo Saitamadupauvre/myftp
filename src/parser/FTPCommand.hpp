@@ -7,6 +7,7 @@ enum class FTPCommandType {
     // Connection establishment / Login
     USER,
     PASS,
+    SYST,
     CWD,
     CDUP,
     QUIT,

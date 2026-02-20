@@ -25,6 +25,7 @@ FTPCommandType CommandParser::parseCommandType(const std::string& word)
     static const std::unordered_map<std::string, FTPCommandType> cmdMap = {
         {"USER", FTPCommandType::USER},
         {"PASS", FTPCommandType::PASS},
+        {"SYST", FTPCommandType::SYST},
         {"CWD",  FTPCommandType::CWD},
         {"CDUP", FTPCommandType::CDUP},
         {"QUIT", FTPCommandType::QUIT},

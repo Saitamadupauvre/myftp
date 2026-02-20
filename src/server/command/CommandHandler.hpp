@@ -6,6 +6,8 @@
 #include <unordered_map>
 #include <functional>
 
+constexpr std::string_view ANONYMOUS_USER = "anonymous";
+
 class CommandHandler
 {
 public:
@@ -19,4 +21,11 @@ private:
     const std::unordered_map<FTPCommandType, CmdFn>& getCmdMap();
 
     void executeUser(ClientSession& client, const std::vector<std::string>& args);
+    void executePassword(ClientSession& client, const std::vector<std::string>& args);
+    void executeSyst(ClientSession& client, const std::vector<std::string>& args);
+    void executeCwd(ClientSession& client, const std::vector<std::string>& args);
+    void executeCdup(ClientSession& client, const std::vector<std::string>& args);
+    void executeQuit(ClientSession& client, const std::vector<std::string>& args);
+    void executePort(ClientSession& client, const std::vector<std::string>& args);
+    void executePasv(ClientSession& client, const std::vector<std::string>& args);
 };
