@@ -24,6 +24,7 @@ const std::unordered_map<FTPCommandType, CommandHandler::CmdFn>& CommandHandler:
         { FTPCommandType::PASV, [this](ClientSession& client, const std::vector<std::string>& args){ executePasv(client, args); } },
         { FTPCommandType::TYPE, [this](ClientSession& client, const std::vector<std::string>& args){ executeType(client, args); } },
         { FTPCommandType::STOR, [this](ClientSession& client, const std::vector<std::string>& args){ executeStor(client, args); } },
+        { FTPCommandType::RETR, [this](ClientSession& client, const std::vector<std::string>& args){ executeRetr(client, args); } },
     };
 
     return cmdMap;
@@ -265,7 +266,7 @@ void CommandHandler::executeStor(ClientSession& client, const std::vector<std::s
         filepath += '/';
     filepath += args[0];
 
-    client.socket.writeMulti("150 Opening data connection.", ESPACE_SEQUENCE);
+    client.socket.writeMulti("150 File status okay; about to open data connection.", ESPACE_SEQUENCE);
 
     Socket dataSocketChild = std::move(dataSocket);
     std::string filepathChild = filepath;
@@ -293,7 +294,7 @@ void CommandHandler::executeStor(ClientSession& client, const std::vector<std::s
 
         [&client](int status) {
             if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
-                client.socket.writeMulti("226 Transfer complete.", ESPACE_SEQUENCE);
+                client.socket.writeMulti("226 Closing data connection.", ESPACE_SEQUENCE);
             else
                 client.socket.writeMulti("426 Transfer aborted.", ESPACE_SEQUENCE);
         }
@@ -313,4 +314,77 @@ void CommandHandler::executeType(ClientSession& client, const std::vector<std::s
     } else {
         client.socket.writeMulti("504 Command not implemented for that parameter.", ESPACE_SEQUENCE);
     }
+}
+
+void CommandHandler::executeRetr(ClientSession& client, const std::vector<std::string>& args)
+{
+    if (client.authState != AuthState::AUTHENTICATED) {
+        client.socket.writeMulti("530 Not logged in.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    if (args.size() != 1) {
+        client.socket.writeMulti("501 Syntax error in parameters.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    Socket dataSocket;
+    try {
+        if (client.dataMode == DataMode::PASSIVE) {
+            dataSocket = client.passiveListenSocket.accept();
+        } else if (client.dataMode == DataMode::ACTIVE) {
+            dataSocket = Socket(AF_INET, SOCK_STREAM);
+            dataSocket.connect(client.activeAddr);
+        } else {
+            client.socket.writeMulti("425 Use PORT or PASV first.", ESPACE_SEQUENCE);
+            return;
+        }
+    } catch (...) {
+        client.socket.writeMulti("425 Can't open data connection.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    std::string filepath = client.path.getPath();
+    if (!filepath.empty() && filepath.back() != '/')
+        filepath += '/';
+    filepath += args[0];
+
+    std::ifstream file(filepath, std::ios::binary);
+    if (!file.is_open()) {
+        client.socket.writeMulti("550 Failed to open file.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    client.socket.writeMulti("150 File status okay; about to open data connection.", ESPACE_SEQUENCE);
+
+    Socket dataSocketChild = std::move(dataSocket);
+    std::string filepathChild = filepath;
+
+    _processManager.forkChild(
+        [dataSocketChild = std::move(dataSocketChild), filepathChild = std::move(filepathChild)]() mutable {
+            std::ifstream file(filepathChild, std::ios::binary);
+            if (!file.is_open())
+                _exit(1);
+
+            try {
+                char buffer[4096];
+                while (file) {
+                    file.read(buffer, sizeof(buffer));
+                    std::streamsize n = file.gcount();
+                    if (n > 0)
+                        dataSocketChild.writeMulti(std::string(buffer, static_cast<size_t>(n)));
+                }
+            } catch (...) {
+                _exit(1);
+            }
+            _exit(0);
+        },
+
+        [&client](int status) {
+            if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
+                client.socket.writeMulti("226 Closing data connection.", ESPACE_SEQUENCE);
+            else
+                client.socket.writeMulti("426 Transfer aborted.", ESPACE_SEQUENCE);
+        }
+    );
 }

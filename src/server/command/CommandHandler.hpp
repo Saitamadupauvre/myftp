@@ -33,4 +33,5 @@ private:
     void executePasv(ClientSession& client, const std::vector<std::string>& args);
     void executeType(ClientSession& client, const std::vector<std::string>& args);
     void executeStor(ClientSession& client, const std::vector<std::string>& args);
+    void executeRetr(ClientSession& client, const std::vector<std::string>& args);
 };
