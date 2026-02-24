@@ -27,6 +27,7 @@ const std::unordered_map<FTPCommandType, CommandHandler::CmdFn>& CommandHandler:
         { FTPCommandType::STOR, [this](ClientSession& client, const std::vector<std::string>& args){ executeStor(client, args); } },
         { FTPCommandType::RETR, [this](ClientSession& client, const std::vector<std::string>& args){ executeRetr(client, args); } },
         { FTPCommandType::LIST, [this](ClientSession& client, const std::vector<std::string>& args){ executeList(client, args); } },
+        { FTPCommandType::PWD, [this](ClientSession& client, const std::vector<std::string>& args){ executePwd(client, args); } },
         { FTPCommandType::HELP, [this](ClientSession& client, const std::vector<std::string>& args){ executeHelp(client, args); } },
     };
 
@@ -429,4 +430,36 @@ void CommandHandler::executeHelp(ClientSession& client, const std::vector<std::s
     message += ESPACE_SEQUENCE;
     message += "214 Help OK.";
     client.socket.writeMulti(message, ESPACE_SEQUENCE);
+}
+
+void CommandHandler::executePwd(ClientSession& client, const std::vector<std::string>& args)
+{
+    if (client.authState != AuthState::AUTHENTICATED) {
+        client.socket.writeMulti("530 Not logged in.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    if (!args.empty()) {
+        client.socket.writeMulti("501 Syntax error in parameters.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    const std::string path = std::filesystem::weakly_canonical(client.path.getPath()).string();
+    const std::string root = client.path.getRoot();
+
+    std::string ftpPath;
+    if (path.compare(0, root.size(), root) == 0) {
+        ftpPath = path.substr(root.size());
+        if (!ftpPath.empty() && ftpPath.back() == '/' && ftpPath.size() > 1) {
+            ftpPath.pop_back();
+        }
+    } else {
+        ftpPath = path;
+    }
+
+    if (ftpPath.empty()) {
+        ftpPath = "/";
+    }
+
+    client.socket.writeMulti("257 \"" + ftpPath + "\" is the current directory", ESPACE_SEQUENCE);
 }
