@@ -50,7 +50,7 @@ void Server::run()
     while (true) {
         _processManager.cleanChildren();
         try {
-            _poll.pollLoop(1000);
+            _poll.pollLoop(200);
         } catch (const PollManager::PollException& e) {
             std::cerr << e.what() << "\n";
             continue;
