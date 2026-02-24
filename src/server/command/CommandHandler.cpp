@@ -1,6 +1,8 @@
 #include "./CommandHandler.hpp"
 
 #include <iostream>
+#include <fstream>
+#include <format>
 
 void CommandHandler::executeCommand(const FTPCommand& command, ClientSession& client)
 {
@@ -21,6 +23,11 @@ const std::unordered_map<FTPCommandType, CommandHandler::CmdFn>& CommandHandler:
         { FTPCommandType::QUIT, [this](ClientSession& client, const std::vector<std::string>& args){ executeQuit(client, args); } },
         { FTPCommandType::PORT, [this](ClientSession& client, const std::vector<std::string>& args){ executePort(client, args); } },
         { FTPCommandType::PASV, [this](ClientSession& client, const std::vector<std::string>& args){ executePasv(client, args); } },
+        { FTPCommandType::TYPE, [this](ClientSession& client, const std::vector<std::string>& args){ executeType(client, args); } },
+        { FTPCommandType::STOR, [this](ClientSession& client, const std::vector<std::string>& args){ executeStor(client, args); } },
+        { FTPCommandType::RETR, [this](ClientSession& client, const std::vector<std::string>& args){ executeRetr(client, args); } },
+        { FTPCommandType::LIST, [this](ClientSession& client, const std::vector<std::string>& args){ executeList(client, args); } },
+        { FTPCommandType::HELP, [this](ClientSession& client, const std::vector<std::string>& args){ executeHelp(client, args); } },
     };
 
     return cmdMap;
@@ -227,4 +234,199 @@ void CommandHandler::executePasv(ClientSession& client, const std::vector<std::s
     } catch (...) {
         client.socket.writeMulti("425 Can't open data connection.", ESPACE_SEQUENCE);
     }
+}
+
+void CommandHandler::executeStor(ClientSession& client, const std::vector<std::string>& args)
+{
+    if (client.authState != AuthState::AUTHENTICATED) {
+        client.socket.writeMulti("530 Not logged in.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    if (args.size() != 1) {
+        client.socket.writeMulti("501 Syntax error in parameters.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    Socket dataSocket;
+    try {
+        if (client.dataMode == DataMode::PASSIVE) {
+            dataSocket = client.passiveListenSocket.accept();
+        } else if (client.dataMode == DataMode::ACTIVE) {
+            dataSocket = Socket(AF_INET, SOCK_STREAM);
+            dataSocket.connect(client.activeAddr);
+        } else {
+            client.socket.writeMulti("425 Use PORT or PASV first.", ESPACE_SEQUENCE);
+            return;
+        }
+    } catch (...) {
+        client.socket.writeMulti("425 Can't open data connection.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    std::string filepath = client.path.getPath();
+    if (!filepath.empty() && filepath.back() != '/')
+        filepath += '/';
+    filepath += args[0];
+
+    client.socket.writeMulti("150 File status okay; about to open data connection.", ESPACE_SEQUENCE);
+
+    Socket dataSocketChild = std::move(dataSocket);
+    std::string filepathChild = filepath;
+
+    _processManager.forkChild(
+        [dataSocketChild = std::move(dataSocketChild), filepathChild = std::move(filepathChild)]() mutable {
+            std::ofstream file(filepathChild, std::ios::binary | std::ios::trunc);
+            if (!file.is_open())
+                _exit(1);
+
+            try {
+                while (true) {
+                    std::string chunk = dataSocketChild.read(4096);
+                    if (chunk.empty())
+                        break;
+                    file.write(chunk.data(), static_cast<std::streamsize>(chunk.size()));
+                    file.flush();
+                    if (!file)
+                        _exit(1);
+                }
+            } catch (...) {
+                _exit(1);
+            }
+        },
+
+        [&client](int status) {
+            if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
+                client.socket.writeMulti("226 Closing data connection.", ESPACE_SEQUENCE);
+            else
+                client.socket.writeMulti("426 Transfer aborted.", ESPACE_SEQUENCE);
+        }
+    );
+}
+
+void CommandHandler::executeType(ClientSession& client, const std::vector<std::string>& args)
+{
+    if (args.size() != 1) {
+        client.socket.writeMulti("501 Syntax error in parameters or arguments.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    const std::string& type = args[0];
+    if (type == "I" || type == "A") {
+        client.socket.writeMulti("200 Command okay.", ESPACE_SEQUENCE);
+    } else {
+        client.socket.writeMulti("504 Command not implemented for that parameter.", ESPACE_SEQUENCE);
+    }
+}
+
+void CommandHandler::executeRetr(ClientSession& client, const std::vector<std::string>& args)
+{
+    if (client.authState != AuthState::AUTHENTICATED) {
+        client.socket.writeMulti("530 Not logged in.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    if (args.size() != 1) {
+        client.socket.writeMulti("501 Syntax error in parameters.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    Socket dataSocket;
+    try {
+        if (client.dataMode == DataMode::PASSIVE) {
+            dataSocket = client.passiveListenSocket.accept();
+        } else if (client.dataMode == DataMode::ACTIVE) {
+            dataSocket = Socket(AF_INET, SOCK_STREAM);
+            dataSocket.connect(client.activeAddr);
+        } else {
+            client.socket.writeMulti("425 Use PORT or PASV first.", ESPACE_SEQUENCE);
+            return;
+        }
+    } catch (...) {
+        client.socket.writeMulti("425 Can't open data connection.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    std::string filepath = client.path.getPath();
+    if (!filepath.empty() && filepath.back() != '/')
+        filepath += '/';
+    filepath += args[0];
+
+    std::ifstream file(filepath, std::ios::binary);
+    if (!file.is_open()) {
+        client.socket.writeMulti("550 Failed to open file.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    client.socket.writeMulti("150 File status okay; about to open data connection.", ESPACE_SEQUENCE);
+
+    Socket dataSocketChild = std::move(dataSocket);
+    std::string filepathChild = filepath;
+
+    _processManager.forkChild(
+        [dataSocketChild = std::move(dataSocketChild), filepathChild = std::move(filepathChild)]() mutable {
+            std::ifstream file(filepathChild, std::ios::binary);
+            if (!file.is_open())
+                _exit(1);
+
+            try {
+                char buffer[4096];
+                while (file) {
+                    file.read(buffer, sizeof(buffer));
+                    std::streamsize n = file.gcount();
+                    if (n > 0)
+                        dataSocketChild.writeMulti(std::string(buffer, static_cast<size_t>(n)));
+                }
+            } catch (...) {
+                _exit(1);
+            }
+            _exit(0);
+        },
+
+        [&client](int status) {
+            if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
+                client.socket.writeMulti("226 Closing data connection.", ESPACE_SEQUENCE);
+            else
+                client.socket.writeMulti("426 Transfer aborted.", ESPACE_SEQUENCE);
+        }
+    );
+}
+
+void CommandHandler::executeList(ClientSession& client, const std::vector<std::string>& args)
+{
+    
+}
+
+void CommandHandler::executeHelp(ClientSession& client, const std::vector<std::string>& args)
+{
+    static const std::unordered_map<std::string, std::string> helpMap = {
+        {"USER", "USER <SP> <username> <CRLF> : Specify user for authentication"},
+        {"PASS", "PASS <SP> <password> <CRLF> : Specify password for authentication"},
+        {"CWD",  "CWD <SP> <pathname> <CRLF> : Change working directory"},
+        {"CDUP", "CDUP <CRLF> : Change to parent directory"},
+        {"QUIT", "QUIT <CRLF> : Disconnect"},
+        {"DELE", "DELE <SP> <pathname> <CRLF> : Delete file"},
+        {"PWD",  "PWD <CRLF> : Print working directory"},
+        {"PORT", "PORT <SP> <host-port> <CRLF> : Active mode"},
+        {"PASV", "PASV <CRLF> : Passive mode"},
+        {"HELP", "HELP [<SP> <string>] <CRLF> : List available commands"},
+        {"NOOP", "NOOP <CRLF> : Do nothing"},
+        {"RETR", "RETR <SP> <pathname> <CRLF> : Download file"},
+        {"STOR", "STOR <SP> <pathname> <CRLF> : Upload file"},
+        {"LIST", "LIST [<SP> <pathname>] <CRLF> : List files"},
+    };
+
+    if (client.authState != AuthState::AUTHENTICATED) {
+        client.socket.writeMulti("530 Not logged in.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    std::string message = "214-The following commands are recognized:";
+    message += ESPACE_SEQUENCE;
+    for (const auto& [cmd, desc] : helpMap) {
+        message += cmd + " ";
+    }
+    message += ESPACE_SEQUENCE;
+    message += "214 Help OK.";
+    client.socket.writeMulti(message, ESPACE_SEQUENCE);
 }

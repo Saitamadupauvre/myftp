@@ -17,6 +17,7 @@ enum class FTPCommandType {
     PASV,
 
     // File action commands
+    TYPE,
     STOR,
     RETR,
     LIST,

@@ -30,11 +30,12 @@ private:
     void onClientCommand(int fd);
     ClientSession& findClient(int fd);
 
+    ProcessManager _processManager;
     CommandHandler _commandHandler;
     void processClientBuffer(ClientSession& client);
     void handleCommand(ClientSession& client, const std::string& line);
-
+    
     std::vector<ClientSession> _clients;
-
+    
     int _exitCode = SUCCESS_STATUS;
 };

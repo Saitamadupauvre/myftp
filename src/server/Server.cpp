@@ -7,7 +7,7 @@
 
 #include <iostream>
 
-Server::Server(int argc, const char *argv[])
+Server::Server(int argc, const char *argv[]): _commandHandler(_processManager)
 {
     Parser parser(argc, argv);
 
@@ -48,6 +48,7 @@ void Server::run()
     _poll.addSocket(_listenSocket.fd(), POLLIN, [this](int fd){ (void)fd; onAccept(); }, nullptr);
 
     while (true) {
+        _processManager.cleanChildren();
         try {
             _poll.pollLoop(1000);
         } catch (const PollManager::PollException& e) {

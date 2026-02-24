@@ -31,6 +31,7 @@ FTPCommandType CommandParser::parseCommandType(const std::string& word)
         {"QUIT", FTPCommandType::QUIT},
         {"PORT", FTPCommandType::PORT},
         {"PASV", FTPCommandType::PASV},
+        {"TYPE", FTPCommandType::TYPE},
         {"STOR", FTPCommandType::STOR},
         {"RETR", FTPCommandType::RETR},
         {"LIST", FTPCommandType::LIST},
