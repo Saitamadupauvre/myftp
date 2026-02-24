@@ -34,4 +34,6 @@ private:
     void executeType(ClientSession& client, const std::vector<std::string>& args);
     void executeStor(ClientSession& client, const std::vector<std::string>& args);
     void executeRetr(ClientSession& client, const std::vector<std::string>& args);
+    void executeList(ClientSession& client, const std::vector<std::string>& args);
+    void executeHelp(ClientSession& client, const std::vector<std::string>& args);
 };

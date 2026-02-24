@@ -2,6 +2,7 @@
 
 #include <iostream>
 #include <fstream>
+#include <format>
 
 void CommandHandler::executeCommand(const FTPCommand& command, ClientSession& client)
 {
@@ -25,6 +26,8 @@ const std::unordered_map<FTPCommandType, CommandHandler::CmdFn>& CommandHandler:
         { FTPCommandType::TYPE, [this](ClientSession& client, const std::vector<std::string>& args){ executeType(client, args); } },
         { FTPCommandType::STOR, [this](ClientSession& client, const std::vector<std::string>& args){ executeStor(client, args); } },
         { FTPCommandType::RETR, [this](ClientSession& client, const std::vector<std::string>& args){ executeRetr(client, args); } },
+        { FTPCommandType::LIST, [this](ClientSession& client, const std::vector<std::string>& args){ executeList(client, args); } },
+        { FTPCommandType::HELP, [this](ClientSession& client, const std::vector<std::string>& args){ executeHelp(client, args); } },
     };
 
     return cmdMap;
@@ -387,4 +390,43 @@ void CommandHandler::executeRetr(ClientSession& client, const std::vector<std::s
                 client.socket.writeMulti("426 Transfer aborted.", ESPACE_SEQUENCE);
         }
     );
+}
+
+void CommandHandler::executeList(ClientSession& client, const std::vector<std::string>& args)
+{
+    
+}
+
+void CommandHandler::executeHelp(ClientSession& client, const std::vector<std::string>& args)
+{
+    static const std::unordered_map<std::string, std::string> helpMap = {
+        {"USER", "USER <SP> <username> <CRLF> : Specify user for authentication"},
+        {"PASS", "PASS <SP> <password> <CRLF> : Specify password for authentication"},
+        {"CWD",  "CWD <SP> <pathname> <CRLF> : Change working directory"},
+        {"CDUP", "CDUP <CRLF> : Change to parent directory"},
+        {"QUIT", "QUIT <CRLF> : Disconnect"},
+        {"DELE", "DELE <SP> <pathname> <CRLF> : Delete file"},
+        {"PWD",  "PWD <CRLF> : Print working directory"},
+        {"PORT", "PORT <SP> <host-port> <CRLF> : Active mode"},
+        {"PASV", "PASV <CRLF> : Passive mode"},
+        {"HELP", "HELP [<SP> <string>] <CRLF> : List available commands"},
+        {"NOOP", "NOOP <CRLF> : Do nothing"},
+        {"RETR", "RETR <SP> <pathname> <CRLF> : Download file"},
+        {"STOR", "STOR <SP> <pathname> <CRLF> : Upload file"},
+        {"LIST", "LIST [<SP> <pathname>] <CRLF> : List files"},
+    };
+
+    if (client.authState != AuthState::AUTHENTICATED) {
+        client.socket.writeMulti("530 Not logged in.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    std::string message = "214-The following commands are recognized:";
+    message += ESPACE_SEQUENCE;
+    for (const auto& [cmd, desc] : helpMap) {
+        message += cmd + " ";
+    }
+    message += ESPACE_SEQUENCE;
+    message += "214 Help OK.";
+    client.socket.writeMulti(message, ESPACE_SEQUENCE);
 }
