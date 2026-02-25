@@ -14,7 +14,7 @@ void ProcessManager::cleanChildren()
 
         if (ret > 0) {
             if (it->onExit) {
-                it->onExit(ret);
+                it->onExit(status);
             }
             it = _children.erase(it);
         } else {

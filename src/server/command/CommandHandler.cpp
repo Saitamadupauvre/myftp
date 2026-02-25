@@ -4,6 +4,13 @@
 #include <fstream>
 #include <format>
 
+#include <sys/stat.h>
+#include <pwd.h>
+#include <grp.h>
+#include <ctime>
+#include <sstream>
+#include <iomanip>
+
 void CommandHandler::executeCommand(const FTPCommand& command, ClientSession& client)
 {
     auto it = getCmdMap().find(command.type);
@@ -303,8 +310,9 @@ void CommandHandler::executeStor(ClientSession& client, const std::vector<std::s
                         break;
                     file.write(chunk.data(), static_cast<std::streamsize>(chunk.size()));
                     file.flush();
-                    if (!file)
+                    if (!file) {
                         _exit(1);
+                    }
                 }
             } catch (...) {
                 _exit(1);
@@ -412,12 +420,113 @@ void CommandHandler::executeRetr(ClientSession& client, const std::vector<std::s
     );
 }
 
-void CommandHandler::executeList(ClientSession& client, const std::vector<std::string>& args)
+static std::string formatFile(const std::filesystem::path& filePath)
 {
-    
+    struct stat st;
+    if (stat(filePath.c_str(), &st) != 0)
+        return "";
+
+    std::stringstream ss;
+
+    if (S_ISDIR(st.st_mode)) ss << "d";
+    else if (S_ISLNK(st.st_mode)) ss << "l";
+    else ss << "-";
+
+    ss << ((st.st_mode & S_IRUSR) ? "r" : "-");
+    ss << ((st.st_mode & S_IWUSR) ? "w" : "-");
+    ss << ((st.st_mode & S_IXUSR) ? "x" : "-");
+    ss << ((st.st_mode & S_IRGRP) ? "r" : "-");
+    ss << ((st.st_mode & S_IWGRP) ? "w" : "-");
+    ss << ((st.st_mode & S_IXGRP) ? "x" : "-");
+    ss << ((st.st_mode & S_IROTH) ? "r" : "-");
+    ss << ((st.st_mode & S_IWOTH) ? "w" : "-");
+    ss << ((st.st_mode & S_IXOTH) ? "x" : "-");
+
+    ss << " " << st.st_nlink;
+
+    struct passwd* pw = getpwuid(st.st_uid);
+    struct group* gr = getgrgid(st.st_gid);
+    ss << " " << (pw ? pw->pw_name : std::to_string(st.st_uid));
+    ss << " " << (gr ? gr->gr_name : std::to_string(st.st_gid));
+
+    ss << " " << st.st_size;
+
+    std::tm tm = *std::localtime(&st.st_mtime);
+    ss << " " << std::put_time(&tm, "%b %d %H:%M");
+
+    ss << " " << filePath.filename().string();
+
+    ss << ESPACE_SEQUENCE;
+    return ss.str();
 }
 
-void CommandHandler::executeHelp(ClientSession& client, const std::vector<std::string>& args)
+void CommandHandler::executeList(ClientSession& client, const std::vector<std::string>& args)
+{
+    if (client.authState != AuthState::AUTHENTICATED) {
+        client.socket.writeMulti("530 Not logged in.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    Socket dataSocket;
+    try {
+        if (client.dataMode == DataMode::PASSIVE) {
+            dataSocket = client.passiveListenSocket.accept();
+        } else if (client.dataMode == DataMode::ACTIVE) {
+            dataSocket = Socket(AF_INET, SOCK_STREAM);
+            dataSocket.connect(client.activeAddr);
+        } else {
+            client.socket.writeMulti("425 Use PORT or PASV first.", ESPACE_SEQUENCE);
+            return;
+        }
+    } catch (...) {
+        client.socket.writeMulti("425 Can't open data connection.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    client.socket.writeMulti("150 File status okay; about to open data connection.", ESPACE_SEQUENCE);
+
+    _processManager.forkChild(
+        [dataSocketChild = std::move(dataSocket), args, cwd = client.path.getPath()]() mutable {
+            try {
+                std::vector<std::filesystem::path> targets;
+
+                if (args.empty()) {
+                    targets.push_back(cwd);
+                } else {
+                    for (const auto& arg : args) {
+                        targets.push_back(std::filesystem::path(cwd) / arg);
+                    }
+                }
+
+                for (const auto& target : targets) {
+                    if (!std::filesystem::exists(target))
+                        continue;
+
+                    if (std::filesystem::is_directory(target)) {
+                        for (const auto& entry : std::filesystem::directory_iterator(target)) {
+                            std::string line = formatFile(entry.path());
+                            dataSocketChild.writeMulti(line);
+                        }
+                    } else if (std::filesystem::is_regular_file(target)) {
+                        std::string line = formatFile(target);
+                        dataSocketChild.writeMulti(line);
+                    }
+                }
+            } catch (...) {
+                _exit(1);
+            }
+        },
+
+        [&client](int status) {
+            if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
+                client.socket.writeMulti("226 Closing data connection.", ESPACE_SEQUENCE);
+            else
+                client.socket.writeMulti("426 Transfer aborted.", ESPACE_SEQUENCE);
+        }
+    );
+}
+
+void CommandHandler::executeHelp(ClientSession& client, [[maybe_unused]] const std::vector<std::string>& args)
 {
     static const std::unordered_map<std::string, std::string> helpMap = {
         {"USER", "USER <SP> <username> <CRLF> : Specify user for authentication"},
