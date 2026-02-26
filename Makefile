@@ -15,6 +15,10 @@ SRC         = $(SRC_DIR)/fork/ProcessManager.cpp\
 			  $(SRC_DIR)/poll/PollManager.cpp\
 			  $(SRC_DIR)/socket/Socket.cpp\
 			  $(SRC_DIR)/server/command/CommandHandler.cpp\
+			  $(SRC_DIR)/server/command/TransferCommand.cpp\
+			  $(SRC_DIR)/server/command/OtherCommand.cpp\
+			  $(SRC_DIR)/server/command/LoginCommand.cpp\
+			  $(SRC_DIR)/server/command/FileActionCommand.cpp\
 			  $(SRC_DIR)/server/Server.cpp\
 			  $(SRC_DIR)/main.cpp
 SRC_NO_MAIN = $(filter-out $(SRC_DIR)/main.cpp, $(SRC))
