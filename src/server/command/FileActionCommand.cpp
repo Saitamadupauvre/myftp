@@ -315,3 +315,35 @@ void CommandHandler::executeDele(ClientSession& client, const std::vector<std::s
         client.socket.writeMulti("550 File action failed.", ESPACE_SEQUENCE);
     }
 }
+
+void CommandHandler::executePwd(ClientSession& client, const std::vector<std::string>& args)
+{
+    if (client.authState != AuthState::AUTHENTICATED) {
+        client.socket.writeMulti("530 Not logged in.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    if (!args.empty()) {
+        client.socket.writeMulti("501 Syntax error in parameters.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    const std::string path = std::filesystem::weakly_canonical(client.path.getPath()).string();
+    const std::string root = client.path.getRoot();
+
+    std::string ftpPath;
+    if (path.compare(0, root.size(), root) == 0) {
+        ftpPath = path.substr(root.size());
+        if (!ftpPath.empty() && ftpPath.back() == '/' && ftpPath.size() > 1) {
+            ftpPath.pop_back();
+        }
+    } else {
+        ftpPath = path;
+    }
+
+    if (ftpPath.empty()) {
+        ftpPath = "/";
+    }
+
+    client.socket.writeMulti("257 \"" + ftpPath + "\" is the current directory", ESPACE_SEQUENCE);
+}
