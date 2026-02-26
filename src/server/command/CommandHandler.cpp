@@ -28,6 +28,7 @@ const std::unordered_map<FTPCommandType, CommandHandler::CmdFn>& CommandHandler:
         { FTPCommandType::LIST, [this](ClientSession& client, const std::vector<std::string>& args){ executeList(client, args); } },
         { FTPCommandType::PWD, [this](ClientSession& client, const std::vector<std::string>& args){ executePwd(client, args); } },
         { FTPCommandType::HELP, [this](ClientSession& client, const std::vector<std::string>& args){ executeHelp(client, args); } },
+        { FTPCommandType::DELE, [this](ClientSession& client, const std::vector<std::string>& args){ executeDele(client, args); } },
     };
 
     return cmdMap;

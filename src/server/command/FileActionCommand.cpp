@@ -276,3 +276,42 @@ void CommandHandler::executeList(ClientSession& client, const std::vector<std::s
         }
     );
 }
+
+void CommandHandler::executeDele(ClientSession& client, const std::vector<std::string>& args)
+{
+    if (client.authState != AuthState::AUTHENTICATED) {
+        client.socket.writeMulti("530 Not logged in.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    if (args.size() != 1) {
+        client.socket.writeMulti("501 Syntax error in parameters.", ESPACE_SEQUENCE);
+        return;
+    }
+
+    try {
+        std::filesystem::path requested = args[0];
+
+        std::filesystem::path absolute = std::filesystem::weakly_canonical(client.path.getPath()) / args[0];
+
+        if (!std::filesystem::exists(absolute)) {
+            client.socket.writeMulti("550 File not found.", ESPACE_SEQUENCE);
+            return;
+        }
+
+        if (!std::filesystem::is_regular_file(absolute)) {
+            client.socket.writeMulti("550 Not a plain file.", ESPACE_SEQUENCE);
+            return;
+        }
+
+        if (!std::filesystem::remove(absolute)) {
+            client.socket.writeMulti("450 Requested file action not taken.", ESPACE_SEQUENCE);
+            return;
+        }
+
+        client.socket.writeMulti("250 Requested file action okay, completed.", ESPACE_SEQUENCE);
+    }
+    catch (const std::filesystem::filesystem_error&) {
+        client.socket.writeMulti("550 File action failed.", ESPACE_SEQUENCE);
+    }
+}

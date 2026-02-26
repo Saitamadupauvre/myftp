@@ -37,4 +37,5 @@ private:
     void executeList(ClientSession& client, const std::vector<std::string>& args);
     void executeHelp(ClientSession& client, const std::vector<std::string>& args);
     void executePwd(ClientSession& client, const std::vector<std::string>& args);
+    void executeDele(ClientSession& client, const std::vector<std::string>& args);
 };
